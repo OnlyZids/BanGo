@@ -2,7 +2,8 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:bango/screens/review_screen.dart'; // Sesuaikan foldernya ya bro
+import 'package:bango/screens/review_screen.dart';
+import 'package:url_launcher/url_launcher.dart';
 import 'dart:typed_data';
 
 class CheckoutScreen extends StatefulWidget {
@@ -31,14 +32,11 @@ class CheckoutScreen extends StatefulWidget {
 
 class _CheckoutScreenState extends State<CheckoutScreen> {
   String? _selectedPayment;
+  String? _expandedCategory;
   bool _isLoading = false;
 
-  // ============================================================
-  // UBAH IP INI PAKAI IPv4 LAPTOP KAMU YANG SEKARANG
-  // ============================================================
-  final String baseUrl = "http://192.168.101.139:8000/api";
+  final String baseUrl = "http://192.168.1.2:8000/api";
 
-  // Fungsi helper buat format Rupiah
   String _formatRupiah(int number) {
     return number.toString().replaceAllMapped(
       RegExp(r'(\d{1,3})(?=(\d{3})+(?!\d))'),
@@ -46,50 +44,57 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
     );
   }
 
-  // Fungsi buat ngirim order ke Laravel
   Future<void> _submitOrder(int totalAmount) async {
-    setState(() {
-      _isLoading = true;
-    });
-
+    setState(() => _isLoading = true);
     try {
       SharedPreferences prefs = await SharedPreferences.getInstance();
       String? token = prefs.getString('token');
 
-      // 1. Siapin Multipart Request
       var request = http.MultipartRequest('POST', Uri.parse('$baseUrl/orders'));
       request.headers['Authorization'] = 'Bearer $token';
       request.headers['Accept'] = 'application/json';
 
-      // 2. Masukin data teks
       request.fields['vehicle_type'] = widget.vehicleType;
       request.fields['issue_title'] = widget.issueTitle;
       request.fields['total_cost'] = totalAmount.toString();
       request.fields['payment_method'] = _selectedPayment!;
 
-      // Cek kalau ada note, baru dikirim
-      if (widget.note.isNotEmpty) {
-        request.fields['note'] = widget.note;
-      }
+      if (widget.note.isNotEmpty) request.fields['note'] = widget.note;
 
-      // 3. Masukin data gambar (kalau user masukin foto)
       if (widget.imageBytes != null) {
         request.files.add(
           http.MultipartFile.fromBytes(
-            'image', // Nama kolom di Laravel
+            'image',
             widget.imageBytes!,
             filename: 'tire_issue_${DateTime.now().millisecondsSinceEpoch}.jpg',
           ),
         );
       }
 
-      // 4. Kirim ke Laravel
       var streamedResponse = await request.send();
       var response = await http.Response.fromStream(streamedResponse);
       var data = jsonDecode(response.body);
 
       if (response.statusCode == 201 && data['status'] == 'success') {
         if (mounted) {
+          // 1. Ambil URL Midtrans dari Laravel
+          final String midtransUrl = data['payment_url'];
+
+          // 2. Buka URL Pembayaran pakai WebView internal bawaan Flutter
+          final Uri paymentUri = Uri.parse(midtransUrl);
+
+          if (await canLaunchUrl(paymentUri)) {
+            await launchUrl(
+              paymentUri,
+              mode: LaunchMode.inAppWebView, // 👇 GANTI JADI INI
+              webViewConfiguration: const WebViewConfiguration(
+                enableJavaScript:
+                    true, // 👇 WAJIB TRUE BIAR MIDTRANS BISA DIKLIK
+              ),
+            );
+          }
+
+          // 3. Pindah ke halaman Review
           Navigator.pushReplacement(
             context,
             MaterialPageRoute(
@@ -118,9 +123,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
         );
       }
     } finally {
-      setState(() {
-        _isLoading = false;
-      });
+      setState(() => _isLoading = false);
     }
   }
 
@@ -138,7 +141,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
           onPressed: () => Navigator.pop(context),
         ),
         title: const Text(
-          "Payment",
+          "Pembayaran",
           style: TextStyle(
             color: Colors.black87,
             fontSize: 18,
@@ -152,7 +155,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // 1. Success Banner
+            // Banner Sukses
             Container(
               width: double.infinity,
               padding: const EdgeInsets.all(16),
@@ -161,26 +164,24 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                 border: Border.all(color: Colors.green.withOpacity(0.3)),
                 borderRadius: BorderRadius.circular(12),
               ),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
+              child: const Row(
                 children: [
-                  const Icon(Icons.check_circle_outline, color: Colors.green),
-                  const SizedBox(width: 12),
-                  const Expanded(
+                  Icon(Icons.check_circle_outline, color: Colors.green),
+                  SizedBox(width: 12),
+                  Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          "Service Completed!",
+                          "Servis Selesai!",
                           style: TextStyle(
                             color: Colors.green,
                             fontSize: 16,
                             fontWeight: FontWeight.bold,
                           ),
                         ),
-                        SizedBox(height: 4),
                         Text(
-                          "Your tire has been successfully repaired.",
+                          "Ban kamu telah berhasil diperbaiki.",
                           style: TextStyle(color: Colors.green, fontSize: 13),
                         ),
                       ],
@@ -191,9 +192,9 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
             ),
             const SizedBox(height: 32),
 
-            // 2. Payment Summary
+            // Ringkasan
             const Text(
-              "Payment Summary",
+              "Ringkasan Pembayaran",
               style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
             ),
             const SizedBox(height: 16),
@@ -210,13 +211,10 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
                       const Text(
-                        "Repair Fee",
+                        "Biaya Perbaikan",
                         style: TextStyle(color: Colors.grey),
                       ),
-                      Text(
-                        "Rp ${_formatRupiah(widget.repairFee)}",
-                        style: const TextStyle(color: Colors.black87),
-                      ),
+                      Text("Rp ${_formatRupiah(widget.repairFee)}"),
                     ],
                   ),
                   const SizedBox(height: 12),
@@ -224,13 +222,10 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
                       const Text(
-                        "Distance Fee (1.2 km)",
+                        "Biaya Jarak (1.2 km)",
                         style: TextStyle(color: Colors.grey),
                       ),
-                      Text(
-                        "Rp ${_formatRupiah(widget.distanceFee)}",
-                        style: const TextStyle(color: Colors.black87),
-                      ),
+                      Text("Rp ${_formatRupiah(widget.distanceFee)}"),
                     ],
                   ),
                   const Padding(
@@ -241,7 +236,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
                       const Text(
-                        "Total Amount",
+                        "Total Pembayaran",
                         style: TextStyle(
                           fontWeight: FontWeight.bold,
                           fontSize: 16,
@@ -262,34 +257,42 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
             ),
             const SizedBox(height: 32),
 
-            // 3. Select Payment Method
+            // Metode Pembayaran
             const Text(
-              "Select Payment Method",
+              "Pilih Metode Pembayaran",
               style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
             ),
             const SizedBox(height: 16),
-            _buildPaymentOption(title: "Cash", icon: Icons.payments_outlined),
+
+            // TUNAI
+            _buildCategoryOption(title: "Tunai", icon: Icons.payments_outlined),
             const SizedBox(height: 12),
-            _buildPaymentOption(title: "QRIS", icon: Icons.qr_code_scanner),
+
+            // TRANSFER BANK
+            _buildCategoryOption(
+              title: "Transfer Bank",
+              icon: Icons.account_balance_outlined,
+              subOptions: ["BCA", "BRI", "BNI", "Mandiri"],
+            ),
             const SizedBox(height: 12),
-            _buildPaymentOption(
-              title: "E-Wallet",
+
+            // DOMPET DIGITAL
+            _buildCategoryOption(
+              title: "Dompet Digital",
               icon: Icons.account_balance_wallet_outlined,
+              subOptions: ["DANA", "OVO", "GoPay", "LinkAja"],
             ),
 
             const SizedBox(height: 40),
 
-            // 4. Confirm Payment Button
+            // Tombol Konfirmasi
             SizedBox(
               width: double.infinity,
               height: 55,
               child: ElevatedButton(
                 onPressed: (_selectedPayment == null || _isLoading)
                     ? null
-                    : () {
-                        // JALANKAN FUNGSI SUBMIT KE LARAVEL
-                        _submitOrder(totalAmount);
-                      },
+                    : () => _submitOrder(totalAmount),
                 style: ElevatedButton.styleFrom(
                   backgroundColor: Colors.orange,
                   disabledBackgroundColor: Colors.grey[200],
@@ -300,7 +303,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                 child: _isLoading
                     ? const CircularProgressIndicator(color: Colors.orange)
                     : Text(
-                        "Confirm Payment - Rp ${_formatRupiah(totalAmount)}",
+                        "Konfirmasi Pembayaran - Rp ${_formatRupiah(totalAmount)}",
                         style: TextStyle(
                           fontSize: 16,
                           fontWeight: FontWeight.bold,
@@ -317,45 +320,117 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
     );
   }
 
-  // Widget custom buat milih pembayaran
-  Widget _buildPaymentOption({required String title, required IconData icon}) {
-    bool isSelected = _selectedPayment == title;
-    return GestureDetector(
-      onTap: () {
-        setState(() {
-          _selectedPayment = title;
-        });
-      },
-      child: Container(
-        padding: const EdgeInsets.all(16),
-        decoration: BoxDecoration(
-          color: isSelected ? Colors.orange.withOpacity(0.05) : Colors.white,
-          border: Border.all(
-            color: isSelected ? Colors.orange : Colors.grey[200]!,
-            width: 1.5,
+  Widget _buildCategoryOption({
+    required String title,
+    required IconData icon,
+    List<String>? subOptions,
+  }) {
+    bool isExpanded = _expandedCategory == title;
+    bool isCategorySelected =
+        _selectedPayment != null &&
+        (subOptions?.contains(_selectedPayment) ?? _selectedPayment == title);
+
+    return Column(
+      children: [
+        GestureDetector(
+          onTap: () {
+            setState(() {
+              if (subOptions != null) {
+                _expandedCategory = isExpanded ? null : title;
+              } else {
+                _selectedPayment = title;
+                _expandedCategory = null;
+              }
+            });
+          },
+          child: Container(
+            padding: const EdgeInsets.all(16),
+            decoration: BoxDecoration(
+              color: isCategorySelected
+                  ? Colors.orange.withOpacity(0.05)
+                  : Colors.white,
+              border: Border.all(
+                color: isCategorySelected ? Colors.orange : Colors.grey[200]!,
+                width: 1.5,
+              ),
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: Row(
+              children: [
+                Icon(
+                  icon,
+                  color: isCategorySelected ? Colors.orange : Colors.grey[600],
+                  size: 24,
+                ),
+                const SizedBox(width: 16),
+                Expanded(
+                  child: Text(
+                    title,
+                    style: TextStyle(
+                      fontSize: 14,
+                      fontWeight: isCategorySelected
+                          ? FontWeight.bold
+                          : FontWeight.normal,
+                    ),
+                  ),
+                ),
+                if (subOptions != null)
+                  Icon(
+                    isExpanded
+                        ? Icons.keyboard_arrow_up
+                        : Icons.keyboard_arrow_down,
+                    color: Colors.grey,
+                  )
+                else if (isCategorySelected)
+                  const Icon(
+                    Icons.check_circle,
+                    color: Colors.orange,
+                    size: 20,
+                  ),
+              ],
+            ),
           ),
-          borderRadius: BorderRadius.circular(12),
+        ),
+        if (isExpanded && subOptions != null)
+          Padding(
+            padding: const EdgeInsets.only(top: 8, left: 16),
+            child: Column(
+              children: subOptions
+                  .map((option) => _buildSubOption(option))
+                  .toList(),
+            ),
+          ),
+      ],
+    );
+  }
+
+  Widget _buildSubOption(String optionName) {
+    bool isSelected = _selectedPayment == optionName;
+    return GestureDetector(
+      onTap: () => setState(() => _selectedPayment = optionName),
+      child: Container(
+        margin: const EdgeInsets.only(bottom: 8),
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+        decoration: BoxDecoration(
+          color: isSelected ? Colors.orange.withOpacity(0.1) : Colors.grey[50],
+          borderRadius: BorderRadius.circular(8),
+          border: Border.all(
+            color: isSelected ? Colors.orange : Colors.transparent,
+          ),
         ),
         child: Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            Icon(
-              icon,
-              color: isSelected ? Colors.orange : Colors.grey[600],
-              size: 24,
-            ),
-            const SizedBox(width: 16),
-            Expanded(
-              child: Text(
-                title,
-                style: TextStyle(
-                  fontSize: 14,
-                  fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
-                  color: Colors.black87,
-                ),
+            Text(
+              optionName,
+              style: TextStyle(
+                fontSize: 13,
+                color: isSelected ? Colors.orange : Colors.black87,
+                fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
               ),
             ),
             if (isSelected)
-              const Icon(Icons.check_circle, color: Colors.orange, size: 20),
+              const Icon(Icons.check, color: Colors.orange, size: 16),
           ],
         ),
       ),

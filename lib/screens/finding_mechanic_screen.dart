@@ -34,7 +34,7 @@ class _FindingMechanicScreenState extends State<FindingMechanicScreen>
   late Animation<double> _animation;
 
   // UBAH IP INI KALAU BERUBAH YA BRO
-  final String baseUrl = "http://192.168.101.139:8000/api";
+  final String baseUrl = "http://192.168.1.2:8000/api";
 
   @override
   void initState() {
@@ -82,8 +82,8 @@ class _FindingMechanicScreenState extends State<FindingMechanicScreen>
                 distanceFee: widget.distanceFee,
                 note: widget.note,
                 imageBytes: widget.imageBytes,
-                mechanicData:
-                    data['data'], // <--- INI DATA MEKANIK DARI LARAVEL!
+                mechanicData: data['data'],
+                mechanicId: data['data']['id'].toString(),
               ),
             ),
           );

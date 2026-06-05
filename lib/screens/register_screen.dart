@@ -21,7 +21,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
   // ============================================================
   // UBAH IP INI PAKAI IPv4 LAPTOP KAMU DARI CMD (Contoh: 192.168.1.10)
   // ============================================================
-  final String baseUrl = "http://192.168.101.139:8000/api";
+  final String baseUrl = "http://192.168.1.2:8000/api";
 
   Future<void> _registerUser() async {
     setState(() {
@@ -60,7 +60,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
           );
           Navigator.pushReplacement(
             context,
-            MaterialPageRoute(builder: (context) => const HomeScreen()),
+            MaterialPageRoute(builder: (context) => const MainScreen()),
           );
         }
       } else {
@@ -153,7 +153,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                 controller: _passwordController,
                 obscureText: true,
                 decoration: InputDecoration(
-                  labelText: "Password (minimal 6 karakter)",
+                  labelText: "Kata Sandi (minimal 6 karakter)",
                   prefixIcon: const Icon(Icons.lock_outline),
                   border: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(12),

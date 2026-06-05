@@ -3,7 +3,6 @@ import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 
-// 1. KITA UBAH JADI STATEFUL WIDGET BIAR BISA MIKIR & LOADING
 class OrderHistoryScreen extends StatefulWidget {
   const OrderHistoryScreen({super.key});
 
@@ -15,10 +14,7 @@ class _OrderHistoryScreenState extends State<OrderHistoryScreen> {
   List<dynamic> _orders = [];
   bool _isLoading = true;
 
-  // ============================================================
-  // UBAH IP INI PAKAI IPv4 LAPTOP KAMU YANG SEKARANG
-  // ============================================================
-  final String baseUrl = "http://192.168.101.139:8000/api";
+  final String baseUrl = "http://192.168.1.2:8000/api";
 
   @override
   void initState() {
@@ -26,7 +22,6 @@ class _OrderHistoryScreenState extends State<OrderHistoryScreen> {
     _fetchHistory();
   }
 
-  // FUNGSI BUAT NARIK DATA DARI LARAVEL
   Future<void> _fetchHistory() async {
     try {
       SharedPreferences prefs = await SharedPreferences.getInstance();
@@ -45,8 +40,8 @@ class _OrderHistoryScreenState extends State<OrderHistoryScreen> {
       if (response.statusCode == 200) {
         final data = jsonDecode(response.body);
         setState(() {
-          _orders = data['data']; // Simpan datanya
-          _isLoading = false; // Matiin loading
+          _orders = data['data'];
+          _isLoading = false;
         });
       }
     } catch (e) {
@@ -57,7 +52,6 @@ class _OrderHistoryScreenState extends State<OrderHistoryScreen> {
     }
   }
 
-  // Helper buat ngeformat angka jadi Rupiah
   String _formatRupiah(int number) {
     return number.toString().replaceAllMapped(
       RegExp(r'(\d{1,3})(?=(\d{3})+(?!\d))'),
@@ -65,23 +59,17 @@ class _OrderHistoryScreenState extends State<OrderHistoryScreen> {
     );
   }
 
-  // Helper buat bikin tanggal dari database Laravel jadi lebih rapi
   String _formatDate(String isoDate) {
     try {
       DateTime dt = DateTime.parse(isoDate).toLocal();
       List<String> months = [
-        'Jan',
-        'Feb',
-        'Mar',
-        'Apr',
-        'May',
-        'Jun',
+        'Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', // ← "May" → "Mei"
         'Jul',
-        'Aug',
+        'Agt',
         'Sep',
-        'Oct',
+        'Okt',
         'Nov',
-        'Dec',
+        'Des', // ← "Aug/Oct/Dec" → "Agt/Okt/Des"
       ];
       return "${dt.day} ${months[dt.month - 1]} ${dt.year} • ${dt.hour.toString().padLeft(2, '0')}:${dt.minute.toString().padLeft(2, '0')}";
     } catch (e) {
@@ -101,7 +89,7 @@ class _OrderHistoryScreenState extends State<OrderHistoryScreen> {
           onPressed: () => Navigator.pop(context),
         ),
         title: const Text(
-          "Order History",
+          "Riwayat Pesanan", // ← "Order History"
           style: TextStyle(
             color: Colors.black87,
             fontSize: 18,
@@ -110,7 +98,6 @@ class _OrderHistoryScreenState extends State<OrderHistoryScreen> {
         ),
         centerTitle: true,
       ),
-      // 2. KITA CEK LAGI LOADING ATAU NGGAK
       body: _isLoading
           ? const Center(child: CircularProgressIndicator(color: Colors.orange))
           : _orders.isEmpty
@@ -126,8 +113,10 @@ class _OrderHistoryScreenState extends State<OrderHistoryScreen> {
               itemBuilder: (context, index) {
                 final order = _orders[index];
 
-                // Nentuin Ikon dan Warna berdasarkan Kendaraan
-                bool isMotor = order['vehicle_type'] == 'Motorcycle';
+                // SESUDAHNYA (Biar ngebaca 'Motorcycle' dari orderan lama, dan 'Motor' dari orderan baru):
+                bool isMotor =
+                    (order['vehicle_type'] == 'Motorcycle' ||
+                    order['vehicle_type'] == 'Motor');
                 IconData vehicleIcon = isMotor
                     ? Icons.two_wheeler
                     : Icons.directions_car;
@@ -135,17 +124,18 @@ class _OrderHistoryScreenState extends State<OrderHistoryScreen> {
 
                 return Padding(
                   padding: const EdgeInsets.only(bottom: 16),
-                  // 3. PANGGIL DESAIN CARD KAMU, TAPI ISINYA DARI DATABASE
                   child: _buildHistoryCard(
                     issueTitle: order['issue_title'],
                     date: _formatDate(order['created_at']),
-                    mechanicName:
-                        "Ahmad Saputra", // Ini sementara hardcode karena di DB Laravel kita belum ada data tabel Mekanik
+                    mechanicName: "Ahmad Saputra",
                     totalCost:
                         "Rp ${_formatRupiah(int.parse(order['total_cost'].toString()))}",
                     icon: vehicleIcon,
                     iconColor: vehicleColor,
-                    status: order['status'], // Tambahan parameter status
+                    status: order['status'],
+                    paymentMethod: order['payment_method'], // ← parameter baru
+                    vehicleType: order['vehicle_type'], // ← parameter baru
+                    note: order['note'] ?? '-', // ← parameter baru
                   ),
                 );
               },
@@ -153,7 +143,6 @@ class _OrderHistoryScreenState extends State<OrderHistoryScreen> {
     );
   }
 
-  // Widget Custom Card History Kamu (Udah dimodif dikit biar dinamis)
   Widget _buildHistoryCard({
     required String issueTitle,
     required String date,
@@ -162,7 +151,16 @@ class _OrderHistoryScreenState extends State<OrderHistoryScreen> {
     required IconData icon,
     required Color iconColor,
     required String status,
+    required String paymentMethod,
+    required String vehicleType,
+    required String note,
   }) {
+    // SESUDAHNYA:
+    String vehicleTypeId =
+        (vehicleType == 'Motorcycle' || vehicleType == 'Motor')
+        ? 'Motor'
+        : 'Mobil';
+
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
@@ -180,6 +178,7 @@ class _OrderHistoryScreenState extends State<OrderHistoryScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          // Header: Ikon Kendaraan + Judul + Status
           Row(
             children: [
               Container(
@@ -231,6 +230,8 @@ class _OrderHistoryScreenState extends State<OrderHistoryScreen> {
               ),
             ],
           ),
+
+          // Tanggal
           Padding(
             padding: const EdgeInsets.only(left: 44, top: 4, bottom: 16),
             child: Row(
@@ -244,6 +245,8 @@ class _OrderHistoryScreenState extends State<OrderHistoryScreen> {
               ],
             ),
           ),
+
+          // Detail Pesanan
           Container(
             padding: const EdgeInsets.all(12),
             decoration: BoxDecoration(
@@ -254,8 +257,57 @@ class _OrderHistoryScreenState extends State<OrderHistoryScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
+                // Jenis Kendaraan
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    const Text(
+                      "Jenis Kendaraan", // ← "Vehicle Type"
+                      style: TextStyle(color: Colors.grey, fontSize: 12),
+                    ),
+                    Text(
+                      vehicleTypeId,
+                      style: const TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 8),
+
+                // Metode Pembayaran
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    const Text(
+                      "Metode Pembayaran", // ← "Payment Method"
+                      style: TextStyle(color: Colors.grey, fontSize: 12),
+                    ),
+                    Text(
+                      paymentMethod,
+                      style: const TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 8),
+
+                // Catatan
                 const Text(
-                  "Mechanic",
+                  "Catatan", // ← "Note"
+                  style: TextStyle(color: Colors.grey, fontSize: 12),
+                ),
+                const SizedBox(height: 4),
+                Text(note, style: const TextStyle(fontSize: 13)),
+
+                const Divider(height: 20),
+
+                // Montir
+                const Text(
+                  "Montir", // ← "Mechanic"
                   style: TextStyle(color: Colors.grey, fontSize: 12),
                 ),
                 const SizedBox(height: 8),
@@ -279,12 +331,15 @@ class _OrderHistoryScreenState extends State<OrderHistoryScreen> {
               ],
             ),
           ),
+
           const SizedBox(height: 16),
+
+          // Total Biaya
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               const Text(
-                "Total Cost",
+                "Total Biaya", // ← "Total Cost"
                 style: TextStyle(color: Colors.grey, fontSize: 14),
               ),
               Text(

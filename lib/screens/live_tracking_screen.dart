@@ -2,8 +2,12 @@ import 'dart:async';
 import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart';
-import 'package:bango/screens/checkout_screen.dart';
 import 'package:url_launcher/url_launcher.dart';
+import 'package:bango/screens/checkout_screen.dart';
+
+import 'package:bango/screens/mechanic_reviews_screen.dart';
+
+import 'package:firebase_database/firebase_database.dart';
 
 class LiveTrackingScreen extends StatefulWidget {
   final String vehicleType;
@@ -12,9 +16,8 @@ class LiveTrackingScreen extends StatefulWidget {
   final int distanceFee;
   final String note;
   final Uint8List? imageBytes;
-
-  // WADAH PENAMPUNG DATA MEKANIK DARI LARAVEL
   final Map<String, dynamic> mechanicData;
+  final String mechanicId;
 
   const LiveTrackingScreen({
     super.key,
@@ -25,6 +28,7 @@ class LiveTrackingScreen extends StatefulWidget {
     required this.note,
     this.imageBytes,
     required this.mechanicData,
+    required this.mechanicId,
   });
 
   @override
@@ -34,25 +38,25 @@ class LiveTrackingScreen extends StatefulWidget {
 class _LiveTrackingScreenState extends State<LiveTrackingScreen> {
   final Completer<GoogleMapController> _mapController =
       Completer<GoogleMapController>();
+  final LatLng _userLocation = const LatLng(-8.1575886, 113.722782);
 
-  final LatLng _userLocation = const LatLng(-7.9224, 113.8218);
-
-  // Variabel buat nampung info mekanik
   late LatLng _mechanicLocation;
   late String _mechanicName;
   late String _mechanicPhone;
   late String _mechanicPlate;
   late double _mechanicRating;
+  late int _reviewsCount;
 
-  Timer? _timer;
   Set<Marker> _markers = {};
   Set<Polyline> _polylines = {};
+
+  final DatabaseReference _dbRef = FirebaseDatabase.instance.ref();
+  StreamSubscription<DatabaseEvent>? _trackingSubscription;
 
   @override
   void initState() {
     super.initState();
 
-    // MASUKIN DATA DARI DATABASE KE DALAM VARIABEL
     _mechanicLocation = LatLng(
       double.parse(widget.mechanicData['latitude'].toString()),
       double.parse(widget.mechanicData['longitude'].toString()),
@@ -62,33 +66,43 @@ class _LiveTrackingScreenState extends State<LiveTrackingScreen> {
     _mechanicPlate = widget.mechanicData['plate_number'];
     _mechanicRating = double.parse(widget.mechanicData['rating'].toString());
 
+    _reviewsCount =
+        int.tryParse(widget.mechanicData['reviews_count'].toString()) ?? 0;
+
     _setupMapData();
-    _startSimulatedMovement();
+    _startRealtimeTracking();
   }
 
-  void _startSimulatedMovement() {
-    _timer = Timer.periodic(const Duration(seconds: 2), (timer) {
-      setState(() {
-        double newLat =
-            _mechanicLocation.latitude +
-            (_userLocation.latitude - _mechanicLocation.latitude) * 0.1;
-        double newLng =
-            _mechanicLocation.longitude +
-            (_userLocation.longitude - _mechanicLocation.longitude) * 0.1;
-        _mechanicLocation = LatLng(newLat, newLng);
-        _setupMapData();
-      });
+  void _startRealtimeTracking() {
+    _trackingSubscription = _dbRef
+        .child('tracking/${widget.mechanicId}')
+        .onValue
+        .listen((event) async {
+          if (event.snapshot.value != null) {
+            final data = Map<String, dynamic>.from(event.snapshot.value as Map);
 
-      if ((_mechanicLocation.latitude - _userLocation.latitude).abs() <
-          0.0001) {
-        _timer?.cancel();
-      }
-    });
+            if (mounted) {
+              setState(() {
+                _mechanicLocation = LatLng(
+                  double.parse(data['lat'].toString()),
+                  double.parse(data['lng'].toString()),
+                );
+                _setupMapData();
+              });
+
+              final GoogleMapController controller =
+                  await _mapController.future;
+              controller.animateCamera(
+                CameraUpdate.newLatLng(_mechanicLocation),
+              );
+            }
+          }
+        });
   }
 
   @override
   void dispose() {
-    _timer?.cancel();
+    _trackingSubscription?.cancel();
     super.dispose();
   }
 
@@ -102,9 +116,7 @@ class _LiveTrackingScreenState extends State<LiveTrackingScreen> {
       Marker(
         markerId: const MarkerId('mechanic_loc'),
         position: _mechanicLocation,
-        infoWindow: InfoWindow(
-          title: _mechanicName,
-        ), // Info Window pake nama asli
+        infoWindow: InfoWindow(title: _mechanicName),
         icon: BitmapDescriptor.defaultMarkerWithHue(BitmapDescriptor.hueOrange),
       ),
     };
@@ -134,7 +146,6 @@ class _LiveTrackingScreenState extends State<LiveTrackingScreen> {
     final Uri whatsappUri = Uri.parse(
       'https://wa.me/$cleanNumber?text=Halo%20Mas%20${_mechanicName},%20saya%20yang%20pesan%20tambal%20ban%20di%20BanGo.',
     );
-
     if (await canLaunchUrl(whatsappUri)) {
       await launchUrl(whatsappUri, mode: LaunchMode.externalApplication);
     } else {
@@ -209,7 +220,7 @@ class _LiveTrackingScreenState extends State<LiveTrackingScreen> {
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         Text(
-                          "Mechanic On The Way!",
+                          "Montir Sedang Dalam Perjalanan!",
                           style: TextStyle(
                             color: Colors.green,
                             fontWeight: FontWeight.bold,
@@ -241,7 +252,6 @@ class _LiveTrackingScreenState extends State<LiveTrackingScreen> {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            // NAMA MEKANIK REAL
                             Text(
                               _mechanicName,
                               style: const TextStyle(
@@ -257,20 +267,41 @@ class _LiveTrackingScreenState extends State<LiveTrackingScreen> {
                                   size: 16,
                                 ),
                                 const SizedBox(width: 4),
-                                // RATING MEKANIK REAL
                                 Text(
                                   _mechanicRating.toString(),
                                   style: const TextStyle(
                                     fontWeight: FontWeight.bold,
                                   ),
                                 ),
-                                const Text(
-                                  " • 234 reviews",
-                                  style: TextStyle(color: Colors.grey),
+                                const SizedBox(width: 6),
+                                GestureDetector(
+                                  onTap: () {
+                                    Navigator.push(
+                                      context,
+                                      MaterialPageRoute(
+                                        builder: (context) =>
+                                            MechanicReviewsScreen(
+                                              mechanicId: widget.mechanicId,
+                                              mechanicName: _mechanicName,
+                                              mechanicRating: _mechanicRating
+                                                  .toString(),
+                                              reviewsCount: _reviewsCount
+                                                  .toString(),
+                                            ),
+                                      ),
+                                    );
+                                  },
+                                  child: Text(
+                                    "• $_reviewsCount ulasan",
+                                    style: const TextStyle(
+                                      color: Colors.blue,
+                                      decoration: TextDecoration.underline,
+                                      fontWeight: FontWeight.w500,
+                                    ),
+                                  ),
                                 ),
                               ],
                             ),
-                            // PLAT NOMOR REAL
                             Text(
                               _mechanicPlate,
                               style: const TextStyle(color: Colors.grey),
@@ -281,65 +312,6 @@ class _LiveTrackingScreenState extends State<LiveTrackingScreen> {
                     ],
                   ),
                   const SizedBox(height: 20),
-                  Container(
-                    padding: const EdgeInsets.all(16),
-                    decoration: BoxDecoration(
-                      color: Colors.orange.withOpacity(0.05),
-                      border: Border.all(color: Colors.orange.withOpacity(0.2)),
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceAround,
-                      children: [
-                        const Column(
-                          children: [
-                            Text(
-                              "Estimated Arrival",
-                              style: TextStyle(
-                                color: Colors.grey,
-                                fontSize: 12,
-                              ),
-                            ),
-                            SizedBox(height: 4),
-                            Text(
-                              "5 mins",
-                              style: TextStyle(
-                                color: Colors.orange,
-                                fontWeight: FontWeight.bold,
-                                fontSize: 16,
-                              ),
-                            ),
-                          ],
-                        ),
-                        Container(
-                          width: 1,
-                          height: 30,
-                          color: Colors.grey[300],
-                        ),
-                        const Column(
-                          children: [
-                            Text(
-                              "Distance",
-                              style: TextStyle(
-                                color: Colors.grey,
-                                fontSize: 12,
-                              ),
-                            ),
-                            SizedBox(height: 4),
-                            Text(
-                              "1.2 km",
-                              style: TextStyle(
-                                color: Colors.black87,
-                                fontWeight: FontWeight.bold,
-                                fontSize: 16,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(height: 20),
                   Row(
                     children: [
                       Expanded(
@@ -347,15 +319,12 @@ class _LiveTrackingScreenState extends State<LiveTrackingScreen> {
                           onPressed: () => _makePhoneCall(_mechanicPhone),
                           icon: const Icon(Icons.phone, color: Colors.white),
                           label: const Text(
-                            "Call",
+                            "Telepon",
                             style: TextStyle(color: Colors.white),
                           ),
                           style: ElevatedButton.styleFrom(
                             backgroundColor: Colors.green,
                             padding: const EdgeInsets.symmetric(vertical: 14),
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(12),
-                            ),
                           ),
                         ),
                       ),
@@ -374,35 +343,61 @@ class _LiveTrackingScreenState extends State<LiveTrackingScreen> {
                           style: ElevatedButton.styleFrom(
                             backgroundColor: Colors.blue,
                             padding: const EdgeInsets.symmetric(vertical: 14),
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(12),
-                            ),
                           ),
                         ),
                       ),
                     ],
                   ),
                   const SizedBox(height: 10),
-                  TextButton(
-                    onPressed: () {
-                      Navigator.pushReplacement(
-                        context,
-                        MaterialPageRoute(
-                          builder: (context) => CheckoutScreen(
-                            vehicleType: widget.vehicleType,
-                            issueTitle: widget.issueTitle,
-                            repairFee: widget.repairFee,
-                            distanceFee: widget.distanceFee,
-                            note: widget.note,
-                            imageBytes: widget.imageBytes,
-                            mechanicName: _mechanicName,
+                  SizedBox(
+                    width: double.infinity,
+                    child: TextButton(
+                      onPressed: () {
+                        Navigator.pushReplacement(
+                          context,
+                          MaterialPageRoute(
+                            builder: (context) => CheckoutScreen(
+                              vehicleType: widget.vehicleType,
+                              issueTitle: widget.issueTitle,
+                              repairFee: widget.repairFee,
+                              distanceFee: widget.distanceFee,
+                              note: widget.note,
+                              imageBytes: widget.imageBytes,
+                              mechanicName: _mechanicName,
+                            ),
+                          ),
+                        );
+                      },
+                      style: TextButton.styleFrom(
+                        backgroundColor: Colors.orange.withOpacity(0.08),
+                        padding: const EdgeInsets.symmetric(vertical: 14),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12),
+                          side: const BorderSide(
+                            color: Colors.orange,
+                            width: 1.5,
                           ),
                         ),
-                      );
-                    },
-                    child: const Text(
-                      "[Demo: Mark as Complete]",
-                      style: TextStyle(color: Colors.grey),
+                      ),
+                      child: const Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Icon(
+                            Icons.check_circle_outline,
+                            color: Colors.orange,
+                            size: 18,
+                          ),
+                          SizedBox(width: 8),
+                          Text(
+                            "[Demo: Tandai Selesai]",
+                            style: TextStyle(
+                              color: Colors.orange,
+                              fontWeight: FontWeight.bold,
+                              fontSize: 14,
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
                   ),
                 ],

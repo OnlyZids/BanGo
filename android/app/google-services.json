@@ -1,0 +1,30 @@
+{
+  "project_info": {
+    "project_number": "420117826315",
+    "firebase_url": "https://bango-bf226-default-rtdb.asia-southeast1.firebasedatabase.app",
+    "project_id": "bango-bf226",
+    "storage_bucket": "bango-bf226.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:420117826315:android:5d31011ad63a091856700e",
+        "android_client_info": {
+          "package_name": "com.example.bango"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyC1S21vGHrAyB8_dQNGGQiZjplljJBZcQk"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

@@ -17,27 +17,25 @@ class _ReviewScreenState extends State<ReviewScreen> {
   bool _isLoading = false;
   final TextEditingController _feedbackController = TextEditingController();
 
-  // UBAH IP INI KALAU BERUBAH YA BRO (Contoh: 192.168.1.6)
-  final String baseUrl = "http://192.168.101.139:8000/api";
+  final String baseUrl = "http://192.168.1.2:8000/api";
 
   String _getRatingText() {
     switch (_rating) {
       case 1:
-        return "Poor";
+        return "Buruk"; // ← "Poor"
       case 2:
-        return "Fair";
+        return "Cukup"; // ← "Fair"
       case 3:
-        return "Good";
+        return "Baik"; // ← "Good"
       case 4:
-        return "Very Good!";
+        return "Sangat Baik!"; // ← "Very Good!"
       case 5:
-        return "Excellent!";
+        return "Luar Biasa!"; // ← "Excellent!"
       default:
         return "";
     }
   }
 
-  // FUNGSI BUAT NGIRIM REVIEW KE LARAVEL
   Future<void> _submitReview() async {
     setState(() {
       _isLoading = true;
@@ -65,7 +63,6 @@ class _ReviewScreenState extends State<ReviewScreen> {
 
       if (response.statusCode == 201 && data['status'] == 'success') {
         if (mounted) {
-          // Sukses! Balikin ke layar Home
           Navigator.popUntil(context, (route) => route.isFirst);
           ScaffoldMessenger.of(context).showSnackBar(
             const SnackBar(
@@ -78,7 +75,9 @@ class _ReviewScreenState extends State<ReviewScreen> {
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
-              content: Text(data['message'] ?? "Gagal mengirim review!"),
+              content: Text(
+                data['message'] ?? "Gagal mengirim ulasan!",
+              ), // ← "Gagal mengirim review!"
               backgroundColor: Colors.red,
             ),
           );
@@ -120,7 +119,7 @@ class _ReviewScreenState extends State<ReviewScreen> {
           onPressed: () => Navigator.pop(context),
         ),
         title: const Text(
-          "Rate Your Experience",
+          "Beri Penilaian", // ← "Rate Your Experience"
           style: TextStyle(
             color: Colors.black87,
             fontSize: 18,
@@ -149,12 +148,12 @@ class _ReviewScreenState extends State<ReviewScreen> {
             ),
             const SizedBox(height: 24),
             const Text(
-              "Thank You!",
+              "Terima Kasih!", // ← "Thank You!"
               style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold),
             ),
             const SizedBox(height: 8),
             const Text(
-              "We hope we served you well",
+              "Semoga kami telah melayani Anda dengan baik", // ← "We hope we served you well"
               style: TextStyle(color: Colors.grey, fontSize: 14),
             ),
             const SizedBox(height: 32),
@@ -186,7 +185,7 @@ class _ReviewScreenState extends State<ReviewScreen> {
                       ),
                       const SizedBox(height: 4),
                       const Text(
-                        "Your Mechanic",
+                        "Montir Anda", // ← "Your Mechanic"
                         style: TextStyle(color: Colors.grey, fontSize: 13),
                       ),
                     ],
@@ -197,7 +196,7 @@ class _ReviewScreenState extends State<ReviewScreen> {
 
             const SizedBox(height: 40),
             const Text(
-              "How was your experience?",
+              "Bagaimana pengalaman Anda?", // ← "How was your experience?"
               style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
             ),
             const SizedBox(height: 16),
@@ -228,7 +227,7 @@ class _ReviewScreenState extends State<ReviewScreen> {
             const Align(
               alignment: Alignment.centerLeft,
               child: Text(
-                "Share your feedback (optional)",
+                "Bagikan masukan Anda (opsional)", // ← "Share your feedback (optional)"
                 style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold),
               ),
             ),
@@ -237,7 +236,8 @@ class _ReviewScreenState extends State<ReviewScreen> {
               controller: _feedbackController,
               maxLines: 4,
               decoration: InputDecoration(
-                hintText: "Tell us about your experience...",
+                hintText:
+                    "Ceritakan pengalaman Anda...", // ← "Tell us about your experience..."
                 hintStyle: const TextStyle(color: Colors.grey, fontSize: 14),
                 border: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(12),
@@ -262,7 +262,6 @@ class _ReviewScreenState extends State<ReviewScreen> {
                 onPressed: (_rating == 0 || _isLoading)
                     ? null
                     : () {
-                        // JALANKAN FUNGSI API
                         _submitReview();
                       },
                 style: ElevatedButton.styleFrom(
@@ -275,7 +274,7 @@ class _ReviewScreenState extends State<ReviewScreen> {
                 child: _isLoading
                     ? const CircularProgressIndicator(color: Colors.orange)
                     : Text(
-                        "Submit Review",
+                        "Kirim Ulasan", // ← "Submit Review"
                         style: TextStyle(
                           fontSize: 16,
                           fontWeight: FontWeight.bold,

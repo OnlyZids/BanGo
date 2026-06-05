@@ -19,7 +19,6 @@ class _IssueDetailScreenState extends State<IssueDetailScreen> {
   Uint8List? _imageBytes;
   final ImagePicker _picker = ImagePicker();
 
-  // 1. TAMBAHIN CONTROLLER BUAT NANGKEP TEKS NOTE
   final TextEditingController _noteController = TextEditingController();
 
   Future<void> _pickImage() async {
@@ -36,13 +35,6 @@ class _IssueDetailScreenState extends State<IssueDetailScreen> {
     }
   }
 
-  String _formatRupiah(int number) {
-    return number.toString().replaceAllMapped(
-      RegExp(r'(\d{1,3})(?=(\d{3})+(?!\d))'),
-      (Match m) => '${m[1]}.',
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -55,7 +47,7 @@ class _IssueDetailScreenState extends State<IssueDetailScreen> {
           onPressed: () => Navigator.pop(context),
         ),
         title: const Text(
-          "Tire Issue Details",
+          "Detail Masalah Ban",
           style: TextStyle(
             color: Colors.black87,
             fontSize: 18,
@@ -69,37 +61,33 @@ class _IssueDetailScreenState extends State<IssueDetailScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // ... (Bagian Selected Vehicle dan Problem biarin sama)
             const Text(
-              "What's the problem?",
+              "Apa masalahnya?",
               style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
             ),
             const SizedBox(height: 16),
             _buildIssueCard(
               title: "Bocor Halus",
-              priceText: "Rp 25.000",
               priceValue: 25000,
               icon: Icons.error_outline,
             ),
             const SizedBox(height: 12),
             _buildIssueCard(
               title: "Ganti Ban Dalam",
-              priceText: "Rp 50.000",
               priceValue: 50000,
               icon: Icons.build_outlined,
             ),
             const SizedBox(height: 12),
             _buildIssueCard(
               title: "Ban Luar Sobek",
-              priceText: "Rp 75.000",
               priceValue: 75000,
               icon: Icons.flash_on_outlined,
             ),
             const SizedBox(height: 24),
 
-            // UPLOAD PHOTO
+            // UNGGAH FOTO
             const Text(
-              "Upload Photo of Tire",
+              "Unggah Foto Ban",
               style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
             ),
             const SizedBox(height: 16),
@@ -130,7 +118,7 @@ class _IssueDetailScreenState extends State<IssueDetailScreen> {
                           ),
                           SizedBox(height: 10),
                           Text(
-                            "Tap to upload tire photo",
+                            "Ketuk untuk unggah foto ban",
                             style: TextStyle(color: Colors.grey, fontSize: 14),
                           ),
                         ],
@@ -154,17 +142,17 @@ class _IssueDetailScreenState extends State<IssueDetailScreen> {
             ),
             const SizedBox(height: 24),
 
-            // ADDITIONAL NOTES (Pasang Controller di sini)
+            // CATATAN TAMBAHAN
             const Text(
-              "Additional Notes",
+              "Catatan Tambahan",
               style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
             ),
             const SizedBox(height: 16),
             TextField(
-              controller: _noteController, // <-- INI PENTING BRO
+              controller: _noteController,
               maxLines: 3,
               decoration: InputDecoration(
-                hintText: "Describe the issue in more detail\n(optional)",
+                hintText: "Jelaskan masalah lebih detail\n(opsional)",
                 hintStyle: const TextStyle(color: Colors.grey, fontSize: 14),
                 border: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(12),
@@ -182,7 +170,7 @@ class _IssueDetailScreenState extends State<IssueDetailScreen> {
             ),
             const SizedBox(height: 32),
 
-            // TOMBOL FIND MECHANIC (Oper Estafet Data)
+            // TOMBOL CARI MONTIR
             SizedBox(
               width: double.infinity,
               height: 55,
@@ -190,7 +178,6 @@ class _IssueDetailScreenState extends State<IssueDetailScreen> {
                 onPressed: _selectedIssue == null
                     ? null
                     : () {
-                        // 2. OPER SEMUA DATA KE HALAMAN FINDING MECHANIC
                         Navigator.push(
                           context,
                           MaterialPageRoute(
@@ -199,24 +186,25 @@ class _IssueDetailScreenState extends State<IssueDetailScreen> {
                               issueTitle: _selectedIssue!,
                               repairFee: _biayaTambal,
                               distanceFee: _biayaJarak,
-                              note: _noteController.text, // Teks Note
-                              imageBytes: _imageBytes, // File Gambar
+                              note: _noteController.text,
+                              imageBytes: _imageBytes,
                             ),
                           ),
                         );
                       },
                 style: ElevatedButton.styleFrom(
                   backgroundColor: Colors.orange,
+                  disabledBackgroundColor: Colors.grey[200],
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(15),
                   ),
                 ),
-                child: const Text(
-                  "Find Mechanic",
+                child: Text(
+                  "Cari Montir",
                   style: TextStyle(
                     fontSize: 16,
                     fontWeight: FontWeight.bold,
-                    color: Colors.white,
+                    color: _selectedIssue == null ? Colors.grey : Colors.white,
                   ),
                 ),
               ),
@@ -227,10 +215,8 @@ class _IssueDetailScreenState extends State<IssueDetailScreen> {
     );
   }
 
-  // Fungsi Helper Card Biarin Aja
   Widget _buildIssueCard({
     required String title,
-    required String priceText,
     required int priceValue,
     required IconData icon,
   }) {
@@ -243,7 +229,7 @@ class _IssueDetailScreenState extends State<IssueDetailScreen> {
         });
       },
       child: Container(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 20),
         decoration: BoxDecoration(
           color: isSelected ? Colors.orange.withOpacity(0.05) : Colors.white,
           border: Border.all(
@@ -257,29 +243,21 @@ class _IssueDetailScreenState extends State<IssueDetailScreen> {
             Icon(
               icon,
               color: isSelected ? Colors.orange : Colors.grey,
-              size: 24,
+              size: 28,
             ),
             const SizedBox(width: 16),
             Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    title,
-                    style: TextStyle(
-                      fontSize: 14,
-                      fontWeight: isSelected
-                          ? FontWeight.bold
-                          : FontWeight.normal,
-                    ),
-                  ),
-                  Text(
-                    priceText,
-                    style: const TextStyle(fontSize: 12, color: Colors.grey),
-                  ),
-                ],
+              child: Text(
+                title,
+                style: TextStyle(
+                  fontSize: 16,
+                  fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
+                  color: isSelected ? Colors.orange[800] : Colors.black87,
+                ),
               ),
             ),
+            if (isSelected)
+              const Icon(Icons.check_circle, color: Colors.orange, size: 20),
           ],
         ),
       ),
